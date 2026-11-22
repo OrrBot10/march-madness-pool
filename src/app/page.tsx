@@ -27,8 +27,14 @@ function OffSeason() {
           </p>
           <div className="mt-5 flex flex-wrap gap-3">
             <Link
-              href="/rules"
+              href="/bracket-preview"
               className="display rounded-md bg-hardwood px-5 py-2 text-lg font-bold uppercase tracking-wide text-white hover:brightness-110"
+            >
+              Bracket preview
+            </Link>
+            <Link
+              href="/rules"
+              className="display rounded-md border border-white/40 px-5 py-2 text-lg font-bold uppercase tracking-wide text-white hover:bg-white/10"
             >
               How it works
             </Link>

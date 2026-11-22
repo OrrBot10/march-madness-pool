@@ -50,6 +50,15 @@ An admin can override any game's winner.
 
 Refresh the test fixture with `npx tsx scripts/fetch-espn-fixture.ts 2026 20260317 20260407`.
 
+## Bracket Preview
+
+`src/lib/preview/` projects the 76-team field from the NET (ESPN's BPI until the NET's first release), Bracket Matrix
+and the polls; weights are in `project.ts`. KenPom is display only. Page views refresh the sources every six hours, and
+each source keeps its last good copy in the `settings` table, falling back to `snapshot.json`. Parsers reject another
+season's numbers.
+
+Each fall: `npx tsx scripts/build-preview-teams.ts <year>`, then `npx tsx scripts/save-preview-snapshot.ts`.
+
 ## Database changes
 
 Edit `src/lib/db/schema.ts`, then `npm run db:generate`. Migrations in `drizzle/` run on startup.

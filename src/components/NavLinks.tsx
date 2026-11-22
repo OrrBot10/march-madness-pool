@@ -9,6 +9,7 @@ const NAV = [
   { href: "/picks", label: "My Picks" },
   { href: "/entries", label: "All Picks" },
   { href: "/standings", label: "Standings" },
+  { href: "/bracket-preview", label: "Bracket Preview" },
   { href: "/history", label: "History" },
   { href: "/rules", label: "Rules" },
 ];
