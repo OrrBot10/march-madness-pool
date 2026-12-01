@@ -116,7 +116,12 @@ function SlotRow({ slot }: { slot: Slot }) {
           </span>
         ))}
         {slot.teams.length > 1 && (
-          <span className="ml-1.5 whitespace-nowrap rounded bg-chip px-1 py-0.5 text-[10px] text-muted">Opening Round</span>
+          <span
+            title="One team in our pool: you get whichever wins the play-in"
+            className="ml-1.5 whitespace-nowrap rounded bg-chip px-1 py-0.5 text-[10px] text-muted"
+          >
+            play-in pair
+          </span>
         )}
       </span>
       <span className="text-right text-xs text-muted tabular">{money(priceForSeed(slot.seed), { whole: true })}</span>
@@ -194,7 +199,7 @@ function FieldTable(props: {
                   )}
                   {t.openingRound && (
                     <span className="ml-1.5 rounded bg-chip px-1 py-0.5 text-[10px] font-normal text-muted">
-                      Opening Round
+                      play-in
                     </span>
                   )}
                 </td>
@@ -250,7 +255,8 @@ function HowItWorks(props: { usesNet: boolean; hasKenpom: boolean; season: numbe
         </li>
         <li>
           Each conference’s top team gets its automatic bid; the best of the rest fill out {FIELD}. The last 12 of each
-          meet in the Opening Round.
+          meet in the NCAA’s new Opening Round, which doesn’t count here: each pair is one team, and you get whichever
+          survives.
         </li>
         <li>Regions keep conference teams apart and balance strength. Geography isn’t considered.</li>
         <li>

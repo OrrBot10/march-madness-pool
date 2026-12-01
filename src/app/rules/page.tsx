@@ -22,9 +22,14 @@ export default function RulesPage() {
             </div>
           ))}
         </div>
-        <p className="mt-2 text-sm">
-          Opening Round games (the old First Four, now 12 games) count as one team: buy that slot and you own whichever team wins its way into the Round of 64.
-        </p>
+        <div className="mt-3 rounded-lg border-l-4 border-hardwood bg-surface px-4 py-3 text-sm">
+          <p className="display font-bold uppercase tracking-wide">The “Opening Round” isn’t real</p>
+          <p className="mt-1">
+            In 2027 the NCAA stretched the field to 76 and added 12 play-in games on Tuesday and Wednesday. We don’t
+            recognize them. Each play-in pair is one team here: buy that slot and you get whichever team survives to
+            Thursday. Winning a play-in game earns nothing. The real tournament still starts with 64.
+          </p>
+        </div>
       </section>
 
       <section>
@@ -65,7 +70,7 @@ export default function RulesPage() {
       <section>
         <h2 className="text-lg font-semibold">Deadlines and settling up</h2>
         <ul className="mt-1 list-disc space-y-1 pl-5">
-          <li>Edit your picks any time until tip-off of the first Round of 64 game. Opening Round games don’t count.</li>
+          <li>Edit your picks any time until tip-off of the first Round of 64 game. The play-in games don’t count, so picks stay open right through them.</li>
           <li>Everyone’s picks are visible to everyone.</li>
           <li>Each round’s dividends post once every game in that round is final.</li>
           <li>Nothing is collected up front. After the championship, pay or get paid via Venmo or PayPal.</li>

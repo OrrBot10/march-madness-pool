@@ -47,7 +47,7 @@ async function EditPicks({ params }: { params: Promise<{ entryId: string }> }) {
         </h1>
         <p className="mt-1 text-sm text-muted">
           Buy shares in any team. Each round, that round’s slice of the pot is split across every share whose team won.
-          Opening Round pairs count as one team.
+          Play-in pairs count as one team. (The “Opening Round” isn’t real: you get whoever shows up Thursday.)
         </p>
       </div>
       <PickEditor
