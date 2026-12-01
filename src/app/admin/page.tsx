@@ -55,7 +55,7 @@ export default async function AdminHome() {
       <section className="rounded-lg border border-line bg-surface p-4">
         <h2 className="font-semibold">Start a new season</h2>
         <p className="mt-1 text-sm text-muted">
-          After Selection Sunday, enter the date of the first First Four game (the Tuesday). The app pulls the 64-team
+          After Selection Sunday, enter the date of the first Opening Round game (the Tuesday). The app pulls the 64-team
           bracket and game times from ESPN. You can review names before opening picks.
         </p>
         <NewSeasonForm />

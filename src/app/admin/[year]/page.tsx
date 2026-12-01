@@ -16,13 +16,15 @@ export default function AdminSeasonPage({ params }: PageProps<"/admin/[year]">) 
   );
 }
 
-const ROUND_NAMES = ["First Four", ...ROUNDS.map((r) => r.name)];
+const ROUND_NAMES = ["Opening Round", ...ROUNDS.map((r) => r.name)];
 
 async function AdminSeason({ params }: { params: Promise<{ year: string }> }) {
   await requireAdmin();
   const season = await getSeason(Number((await params).year));
   if (!season) notFound();
-  const { games, completedRounds } = await getSeasonData(season.year);
+  const { games, completedRounds, teams, unknownIds } = await getSeasonData(season.year);
+  const waiting = teams.filter((t) => t.espnIds.length === 0);
+  const nameOf = new Map(games.flatMap((g) => [[g.aEspnId, g.aName] as const, [g.bEspnId, g.bName] as const]));
 
   return (
     <div className="space-y-6">
@@ -52,7 +54,20 @@ async function AdminSeason({ params }: { params: Promise<{ year: string }> }) {
               <dd>{completedRounds ? ROUNDS[completedRounds - 1].name : "No rounds yet"}</dd>
             </div>
             {season.lastSyncError && (
-              <div className="col-span-full text-loss">Last sync failed: {season.lastSyncError}</div>
+              <div className="col-span-full text-loss">Last sync problem: {season.lastSyncError}</div>
+            )}
+            {waiting.length > 0 && (
+              <div className="col-span-full text-loss">
+                Waiting for ESPN to place the Opening Round teams for{" "}
+                {waiting.map((t) => `${t.region} ${t.seed}`).join(", ")}. These fill in by themselves, or use “Re-check
+                against ESPN” on the Bracket tab.
+              </div>
+            )}
+            {unknownIds.length > 0 && (
+              <div className="col-span-full text-loss">
+                Not counted yet, because these teams aren’t in the bracket:{" "}
+                {unknownIds.map((id) => nameOf.get(id) ?? id).join(", ")}.
+              </div>
             )}
           </dl>
           <SyncButton year={season.year} />

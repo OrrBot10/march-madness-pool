@@ -102,7 +102,7 @@ export async function getSeasonData(year: number) {
     updatedAt: e.updatedAt,
     picks: picksByEntry.get(e.id) ?? {},
   }));
-  return { teams: teamList, entries: entryList, games: gameRows, completedRounds: results.completedRounds };
+  return { teams: teamList, entries: entryList, games: gameRows, completedRounds: results.completedRounds, unknownIds: results.unknownIds };
 }
 
 export function adminEmails(): string[] {

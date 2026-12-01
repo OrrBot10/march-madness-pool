@@ -1,9 +1,10 @@
 import { and, eq, gt } from "drizzle-orm";
 import { getDb, type DB } from "@/lib/db";
 import { games, seasons, teams } from "@/lib/db/schema";
-import { addDays, buildBracket, easternDay, fetchDay, type EspnGame } from "@/lib/espn";
+import { addDays, buildBracket, easternDay, fetchDay, isPlaceholder, slotId, type EspnGame } from "@/lib/espn";
+import type { Region } from "@/lib/pool/rules";
 
-/** ESPN's tournament runs about three weeks from the First Four. */
+/** ESPN's tournament runs about three weeks from the Opening Round. */
 const TOURNAMENT_DAYS = 22;
 
 function gameRow(year: number, g: EspnGame) {
@@ -38,15 +39,30 @@ export async function upsertGames(db: DB, year: number, list: EspnGame[]) {
   }
 }
 
-/** Creates a season from ESPN's First Four and Round of 64 games. Picks open once the admin publishes it. */
+const unknownMessage = (unknown: string[]) =>
+  `ESPN posted games this site doesn't recognize: ${[...new Set(unknown)].join("; ")}`;
+
+/** The Opening Round and Round of 64, Tuesday through Friday, and the bracket they make. */
+async function fetchBracket(startDay: string, fetcher: typeof fetchDay) {
+  const list: EspnGame[] = [];
+  const unknown: string[] = [];
+  for (let i = 0; i < 4; i++) list.push(...(await fetcher(addDays(startDay, i), (what) => unknown.push(what))));
+  try {
+    return { list, bracket: buildBracket(list) };
+  } catch (err) {
+    if (unknown.length === 0) throw err;
+    throw new Error(`${err instanceof Error ? err.message : err}. ${unknownMessage(unknown)}`);
+  }
+}
+
+/** Creates a season from ESPN's Opening Round and Round of 64 games. Picks open once the admin publishes it. */
 export async function createSeasonFromEspn(year: number, startDay: string, fetcher = fetchDay) {
   const db = await getDb();
   const [existing] = await db.select().from(seasons).where(eq(seasons.year, year));
   if (existing) throw new Error(`${year} already exists`);
 
-  const fetched: EspnGame[] = [];
-  for (let i = 0; i < 4; i++) fetched.push(...(await fetcher(addDays(startDay, i))));
-  await insertSeason(db, { year, startDay, games: fetched, status: "setup" });
+  const { list } = await fetchBracket(startDay, fetcher);
+  await insertSeason(db, { year, startDay, games: list, status: "setup" });
 }
 
 /** Shared by the admin "new season" flow and the local test seed. */
@@ -76,16 +92,39 @@ export async function refreshBracket(year: number, fetcher = fetchDay) {
   const db = await getDb();
   const [season] = await db.select().from(seasons).where(eq(seasons.year, year));
   if (!season?.startDay) throw new Error(`${year} isn't linked to ESPN`);
-  const fetched: EspnGame[] = [];
-  for (let i = 0; i < 4; i++) fetched.push(...(await fetcher(addDays(season.startDay, i))));
-  const bracket = buildBracket(fetched);
+  const { list, bracket } = await fetchBracket(season.startDay, fetcher);
+  const rows = await db.select().from(teams).where(eq(teams.year, year));
   for (const s of bracket) {
+    const row = rows.find((t) => t.id === s.id);
+    if (!row) continue;
     await db
       .update(teams)
-      .set({ espnIds: s.espnIds })
+      .set({ espnIds: s.espnIds.length ? s.espnIds : row.espnIds, ...(isPlaceholder(row.name) && { name: s.name }) })
       .where(and(eq(teams.year, year), eq(teams.id, s.id)));
   }
-  await upsertGames(db, year, fetched);
+  await upsertGames(db, year, list);
+}
+
+/**
+ * Once an Opening Round winner shows up in its Round of 64 game, makes sure its slot knows it. Covers slots
+ * whose pair ESPN hadn't placed when the season was created.
+ */
+async function fillSlotsFromRoundOf64(db: DB, year: number, list: EspnGame[]) {
+  const r64 = list.filter((g) => g.round === 1 && g.region);
+  if (r64.length === 0) return;
+  const rows = await db.select().from(teams).where(eq(teams.year, year));
+  const known = new Set(rows.flatMap((t) => t.espnIds));
+  for (const g of r64) {
+    for (const c of g.competitors) {
+      if (!c.espnId || !c.seed || known.has(c.espnId)) continue;
+      const row = rows.find((t) => t.id === slotId(g.region as Region, c.seed!) && t.espnIds.length === 0);
+      if (!row) continue; // reported to the admin once the game is final
+      await db
+        .update(teams)
+        .set({ espnIds: [c.espnId], ...(isPlaceholder(row.name) && { name: c.name }) })
+        .where(and(eq(teams.year, year), eq(teams.id, row.id)));
+    }
+  }
 }
 
 const inFlight = new Map<number, Promise<void>>();
@@ -110,6 +149,7 @@ async function doSync(year: number, fetcher: typeof fetchDay, dbOverride?: DB) {
   const today = easternDay(new Date());
   const lastDay = [today, season.asOfDay ?? "99999999", addDays(season.startDay, TOURNAMENT_DAYS - 1)].sort()[0];
   const synced = new Set(season.syncedDays);
+  const unknown: string[] = [];
 
   try {
     if (season.asOfDay) {
@@ -120,14 +160,16 @@ async function doSync(year: number, fetcher: typeof fetchDay, dbOverride?: DB) {
     }
     for (let day = season.startDay; day <= lastDay; day = addDays(day, 1)) {
       if (synced.has(day)) continue;
-      const list = await fetcher(day);
+      const before = unknown.length;
+      const list = await fetcher(day, (what) => unknown.push(what));
+      await fillSlotsFromRoundOf64(db, year, list);
       await upsertGames(db, year, list);
-      const finished = day < today && list.every((g) => g.state === "post");
+      const finished = day < today && unknown.length === before && list.every((g) => g.state === "post");
       if (finished) synced.add(day);
     }
     await db
       .update(seasons)
-      .set({ syncedDays: [...synced].sort(), lastSyncAt: new Date(), lastSyncError: null })
+      .set({ syncedDays: [...synced].sort(), lastSyncAt: new Date(), lastSyncError: unknown.length ? unknownMessage(unknown) : null })
       .where(eq(seasons.year, year));
   } catch (err) {
     await db

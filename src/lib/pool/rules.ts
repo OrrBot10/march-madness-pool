@@ -14,7 +14,7 @@ export function priceForSeed(seed: number): number {
 
 export const ENTRY_FEE = 10;
 
-/** Rounds, 1-based. Round N is "won" by a team that wins its Nth tournament game (First Four excluded). */
+/** Rounds, 1-based. Round N is "won" by a team that wins its Nth tournament game (Opening Round excluded). */
 export const ROUNDS = [
   { round: 1, name: "Round of 64", short: "R64", potPct: 0.25 },
   { round: 2, name: "Round of 32", short: "R32", potPct: 0.2 },

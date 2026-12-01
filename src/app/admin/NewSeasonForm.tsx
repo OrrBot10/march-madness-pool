@@ -13,7 +13,7 @@ export function NewSeasonForm() {
         <input name="year" type="number" defaultValue={year} className="mt-1 w-24 rounded-md border border-line bg-surface px-2 py-1.5" />
       </label>
       <label className="text-sm">
-        <span className="block font-medium">First Four starts</span>
+        <span className="block font-medium">Opening Round starts</span>
         <input name="startDate" type="date" required className="mt-1 rounded-md border border-line bg-surface px-2 py-1.5" />
       </label>
       <button disabled={pending} className="rounded-md bg-accent px-4 py-2 font-semibold text-accent-ink disabled:opacity-60">

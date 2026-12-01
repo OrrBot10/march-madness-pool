@@ -3,8 +3,9 @@ import { syncSeason } from "@/lib/sync";
 
 /**
  * Backup to the on-visit sync, for a scheduler (e.g. a GitHub Action every 10 minutes) to call during the
- * tournament so results stay fresh even when nobody has the site open.
- * Requires `Authorization: Bearer $CRON_SECRET`.
+ * tournament so results stay fresh even when nobody has the site open. Vercel also calls it once a day
+ * (vercel.json) year-round: reading the season keeps the free Supabase database from pausing for inactivity.
+ * Requires `Authorization: Bearer $CRON_SECRET`, which Vercel's scheduler sends by itself.
  */
 export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET;

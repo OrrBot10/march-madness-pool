@@ -25,7 +25,7 @@ function refresh(year?: number) {
 
 const newSeasonSchema = z.object({
   year: z.coerce.number().int().min(2020).max(2100),
-  startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick the First Four start date"),
+  startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick the Opening Round start date"),
 });
 
 export async function createSeason(_: AdminState, form: FormData): Promise<AdminState> {

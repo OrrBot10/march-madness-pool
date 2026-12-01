@@ -23,7 +23,7 @@ export default function RulesPage() {
           ))}
         </div>
         <p className="mt-2 text-sm">
-          First Four games count as one team: buy that slot and you own whichever team wins its way into the Round of 64.
+          Opening Round games (the old First Four, now 12 games) count as one team: buy that slot and you own whichever team wins its way into the Round of 64.
         </p>
       </section>
 
@@ -65,7 +65,7 @@ export default function RulesPage() {
       <section>
         <h2 className="text-lg font-semibold">Deadlines and settling up</h2>
         <ul className="mt-1 list-disc space-y-1 pl-5">
-          <li>Edit your picks any time until tip-off of the first Round of 64 game. First Four games don’t count.</li>
+          <li>Edit your picks any time until tip-off of the first Round of 64 game. Opening Round games don’t count.</li>
           <li>Everyone’s picks are visible to everyone.</li>
           <li>Each round’s dividends post once every game in that round is final.</li>
           <li>Nothing is collected up front. After the championship, pay or get paid via Venmo or PayPal.</li>

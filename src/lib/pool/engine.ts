@@ -1,6 +1,6 @@
 import { BONUSES, ROUNDS, priceForSeed, type Region } from "./rules";
 
-/** A bracket slot. A First Four pair is one slot ("Texas / NC State"); owners get whichever team wins. */
+/** A bracket slot. An Opening Round pair is one slot ("Texas / NC State"); owners get whichever team wins. */
 export interface Team {
   id: string;
   region: Region;

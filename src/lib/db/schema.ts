@@ -10,7 +10,7 @@ export const seasons = pgTable("seasons", {
   active: boolean("active").notNull().default(false),
   /** Tip-off of the first Round of 64 game. Picks lock at this time. */
   lockAt: timestamp("lock_at", { withTimezone: true }).notNull(),
-  /** First day of the tournament (First Four), YYYYMMDD Eastern. Null for seasons not tied to ESPN. */
+  /** First day of the tournament (Opening Round), YYYYMMDD Eastern. Null for seasons not tied to ESPN. */
   startDay: text("start_day"),
   /** For testing with a past tournament: only use games played on or before this day (YYYYMMDD). */
   asOfDay: text("as_of_day"),
@@ -20,7 +20,7 @@ export const seasons = pgTable("seasons", {
   lastSyncError: text("last_sync_error"),
 });
 
-/** The 64 pool slots. A First Four pair is one slot with two ESPN ids. */
+/** The 64 pool slots. An Opening Round pair is one slot with two ESPN ids. */
 export const teams = pgTable(
   "teams",
   {
@@ -40,7 +40,7 @@ export const games = pgTable(
   {
     year: integer("year").notNull(),
     espnId: text("espn_id").notNull(),
-    round: integer("round").notNull(), // 0 First Four, 1 Round of 64 … 6 championship
+    round: integer("round").notNull(), // 0 Opening Round, 1 Round of 64 … 6 championship
     region: text("region"),
     startAt: timestamp("start_at", { withTimezone: true }).notNull(),
     state: text("state", { enum: ["pre", "in", "post"] }).notNull(),

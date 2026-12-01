@@ -26,7 +26,7 @@ async function AdminBracket({ params }: { params: Promise<{ year: string }> }) {
       <SeasonHeader season={season} current="/bracket" />
       <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
         <p className="max-w-2xl text-muted">
-          These are the 64 slots players buy shares in. Names come from ESPN; shorten or fix any you like. First Four
+          These are the 64 slots players buy shares in. Names come from ESPN; shorten or fix any you like. Opening Round
           pairs share one slot. When it looks right, set the status to <strong>Open</strong> on the Results tab.
         </p>
         {season.startDay && <ReloadBracketButton year={season.year} />}

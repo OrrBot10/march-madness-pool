@@ -1,27 +1,30 @@
 // ESPN's public (undocumented) scoreboard API. One request per tournament day.
 // groups=100 limits it to NCAA tournament games; headlines look like
-// "NCAA Men's Basketball Championship - East Region - 1st Round".
+// "NCAA Men's Basketball Championship - East Region - 1st Round". In 2027 the field grew to 76 and the
+// 4 First Four games became 12 "Opening Round" games, so labels are matched loosely and anything unrecognized
+// is reported instead of dropped.
 import { REGIONS, type Region } from "@/lib/pool/rules";
 
 const SCOREBOARD = "https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/scoreboard";
-const HEADLINE_PREFIX = "NCAA Men's Basketball Championship";
+/** Position = round: 0 is the Opening Round (the First Four before 2027; not a pool round), 1 the Round of 64 … 6 the title game. */
+const ROUND_PATTERNS: RegExp[] = [
+  /opening round|first four/i,
+  /\b(1st|first) round|round of 64/i,
+  /\b(2nd|second) round|round of 32/i,
+  /sweet (16|sixteen)|regional semifinal/i,
+  /elite (8|eight)|regional final/i,
+  /final four|national semifinal/i,
+  /national championship|championship game|national final/i,
+];
 
-/** 0 = First Four (not a pool round), 1 = Round of 64 … 6 = championship. */
-const ROUND_BY_LABEL: Record<string, number> = {
-  "First Four": 0,
-  "1st Round": 1,
-  "2nd Round": 2,
-  "Sweet 16": 3,
-  "Elite 8": 4,
-  "Final Four": 5,
-  "National Championship": 6,
-};
+/** Other postseason tournaments, in case ESPN ever groups one in. */
+const OTHER_TOURNAMENTS = /\bNIT\b|National Invitation|\bCBI\b|\bCIT\b|\bCrown\b/i;
 
 /** Games per pool round; a round is complete when this many of its games are final. */
 export const GAMES_PER_ROUND = [0, 32, 16, 8, 4, 2, 1];
 
 export interface EspnCompetitor {
-  espnId: string | null; // null while the opponent is still "TBD" (a First Four winner)
+  espnId: string | null; // null while the opponent is still "TBD" (an Opening Round winner)
   name: string;
   seed: number | null;
   score: number | null;
@@ -39,14 +42,18 @@ export interface EspnGame {
 }
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- ESPN payloads are untyped JSON */
-export function parseScoreboard(json: any): EspnGame[] {
+/** Reads a day's games. `onUnknown` hears about any game whose round couldn't be worked out. */
+export function parseScoreboard(json: any, onUnknown: (what: string) => void = () => {}): EspnGame[] {
   const games: EspnGame[] = [];
   for (const event of json?.events ?? []) {
     const comp = event.competitions?.[0];
     const headline: string = comp?.notes?.find((n: any) => n.headline)?.headline ?? "";
-    if (!headline.startsWith(HEADLINE_PREFIX)) continue;
-    const label = Object.keys(ROUND_BY_LABEL).find((l) => headline.endsWith(l));
-    if (label === undefined) continue;
+    if (OTHER_TOURNAMENTS.test(headline)) continue;
+    const round = ROUND_PATTERNS.findIndex((p) => p.test(headline));
+    if (round < 0) {
+      onUnknown(headline || `game ${event.id} (no headline)`);
+      continue;
+    }
     const regionMatch = headline.match(/(East|West|South|Midwest) Region/);
     const competitors = (comp.competitors ?? []).map((c: any): EspnCompetitor => {
       const id = c.team?.id;
@@ -60,10 +67,13 @@ export function parseScoreboard(json: any): EspnGame[] {
         winner: c.winner === true,
       };
     });
-    if (competitors.length !== 2) continue;
+    if (competitors.length !== 2) {
+      onUnknown(`${headline} (not two teams)`);
+      continue;
+    }
     games.push({
       espnId: String(event.id),
-      round: ROUND_BY_LABEL[label],
+      round,
       region: regionMatch ? (regionMatch[1] as Region) : null,
       startAt: comp.startDate ?? comp.date ?? event.date,
       state: comp.status?.type?.state ?? "pre",
@@ -118,10 +128,10 @@ export function addDays(day: string, n: number): string {
   return d.toISOString().slice(0, 10).replaceAll("-", "");
 }
 
-export async function fetchDay(day: string): Promise<EspnGame[]> {
+export async function fetchDay(day: string, onUnknown?: (what: string) => void): Promise<EspnGame[]> {
   const res = await fetch(`${SCOREBOARD}?dates=${day}&groups=100&limit=200`, { cache: "no-store" });
   if (!res.ok) throw new Error(`ESPN scoreboard ${day}: HTTP ${res.status}`);
-  return parseScoreboard(await res.json());
+  return parseScoreboard(await res.json(), onUnknown);
 }
 
 export interface BracketSlot {
@@ -129,43 +139,60 @@ export interface BracketSlot {
   region: Region;
   seed: number;
   name: string;
-  /** One ESPN team id, or two for a First Four pair. */
+  /** One ESPN team id, or two for an Opening Round pair; empty until ESPN says who's in it. */
   espnIds: string[];
 }
 
+/** Stands in for a slot whose Opening Round teams ESPN hasn't placed yet. Its seed, and so its price, is known. */
+export const placeholderName = (region: Region, seed: number) => `${region} ${seed} seed (Opening Round winner)`;
+export const isPlaceholder = (name: string) => name.endsWith("(Opening Round winner)");
+
+export const slotId = (region: Region, seed: number) => `${region.toLowerCase()}-${seed}`;
+
 /**
- * Builds the 64 pool slots from the First Four and Round of 64 games. A First Four pair becomes
- * one slot ("Texas / NC State") holding both ESPN ids, whether or not that game has been played.
+ * Builds the 64 pool slots from the Opening Round and Round of 64 games. An Opening Round pair becomes one slot
+ * ("Texas / NC State") holding both ESPN ids, whether or not that game has been played. A slot whose pair ESPN
+ * hasn't placed yet gets a placeholder name rather than a guess.
  */
 export function buildBracket(games: EspnGame[]): BracketSlot[] {
-  const slots = new Map<string, BracketSlot>();
-  const key = (region: Region, seed: number) => `${region.toLowerCase()}-${seed}`;
-
-  for (const g of games.filter((g) => g.round === 0 && g.region)) {
-    const [a, b] = g.competitors;
-    const seed = a.seed ?? b.seed;
-    if (!seed) throw new Error(`First Four game ${g.espnId} has no seed`);
-    slots.set(key(g.region!, seed), {
-      id: key(g.region!, seed),
-      region: g.region!,
-      seed,
-      name: `${a.name} / ${b.name}`,
-      espnIds: [a.espnId, b.espnId].filter((x): x is string => x !== null),
-    });
+  const r64 = games.filter((g) => g.round === 1);
+  if (r64.length !== GAMES_PER_ROUND[1]) {
+    throw new Error(
+      `Found ${r64.length} of 32 Round of 64 games. Check the start date, or ESPN may not have posted them all yet`,
+    );
   }
 
-  for (const g of games.filter((g) => g.round === 1)) {
+  const slots = new Map<string, BracketSlot>();
+  for (const g of r64) {
     if (!g.region) throw new Error(`Round of 64 game ${g.espnId} has no region`);
     const seeds = g.competitors.map((c) => c.seed);
     // A TBD opponent may come without a seed; R64 matchups always add up to 17.
     for (const [i, c] of g.competitors.entries()) {
       const seed = c.seed ?? (seeds[1 - i] ? 17 - seeds[1 - i]! : null);
       if (!seed) throw new Error(`Round of 64 game ${g.espnId} has no seeds`);
-      const id = key(g.region, seed);
-      if (slots.has(id)) continue; // First Four slot already built
-      if (!c.espnId) throw new Error(`${g.region} ${seed} seed is TBD but no First Four game was found`);
-      slots.set(id, { id, region: g.region, seed, name: c.name, espnIds: [c.espnId] });
+      const id = slotId(g.region, seed);
+      if (slots.has(id)) throw new Error(`ESPN lists two ${g.region} ${seed} seeds`);
+      const name = c.espnId ? c.name : placeholderName(g.region, seed);
+      slots.set(id, { id, region: g.region, seed, name, espnIds: c.espnId ? [c.espnId] : [] });
     }
+  }
+
+  const opening = games.filter((g) => g.round === 0);
+  const seedOf = (g: EspnGame) => g.competitors[0].seed ?? g.competitors[1].seed;
+  for (const g of opening) {
+    const ids = g.competitors.map((c) => c.espnId).filter((id) => id !== null);
+    if (ids.length < 2) continue;
+    // Already played: the winner is in the Round of 64. Otherwise the game's region says which slot it feeds;
+    // without one, it's only certain when a single slot and a single game share that seed.
+    const played = [...slots.values()].find((s) => s.espnIds.some((id) => ids.includes(id)));
+    const open = [...slots.values()].filter(
+      (s) => s.espnIds.length === 0 && s.seed === seedOf(g) && (!g.region || s.region === g.region),
+    );
+    const certain = g.region !== null || opening.filter((o) => seedOf(o) === seedOf(g)).length === 1;
+    const slot = played ?? (certain && open.length === 1 ? open[0] : undefined);
+    if (!slot) continue;
+    slot.espnIds = ids;
+    slot.name = g.competitors.map((c) => c.name).join(" / ");
   }
 
   const list = [...slots.values()];
